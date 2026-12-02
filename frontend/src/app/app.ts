@@ -10,7 +10,7 @@ import { Category, Product } from './models';
   selector: 'app-root',
   imports: [CurrencyPipe, FormsModule, NgFor, NgIf],
   templateUrl: './app.html',
-  styleUrls: ['./app.css', './admin.css']
+  styleUrls: ['./app.css', './admin.css', './validation.css']
 })
 export class App implements OnInit {
   readonly path = signal(location.pathname);
@@ -40,6 +40,16 @@ export class App implements OnInit {
   readonly error = signal('');
   readonly loading = signal(true);
   readonly form = signal({ name: '', email: '', phone: '', password: '' });
+  readonly touched = signal<Record<string, boolean>>({});
+  readonly registrationErrors = computed(() => {
+    const value = this.form();
+    return {
+      name: value.name.trim().length < 3 ? 'Escribe al menos 3 caracteres.' : '',
+      email: !value.email ? 'El correo es obligatorio.' : !/^\S+@\S+\.\S+$/.test(value.email) ? 'Escribe un correo válido.' : '',
+      phone: value.phone && !/^\d{10}$/.test(value.phone) ? 'Escribe 10 dígitos.' : '',
+      password: !value.password ? 'La contraseña es obligatoria.' : !/^(?=.*[A-Za-z])(?=.*\d).{8,}$/.test(value.password) ? 'Usa 8 caracteres, una letra y un número.' : ''
+    };
+  });
   readonly recoveryForm = signal({ email: '', method: 'email', phone: '' });
   readonly recoveryMessage = signal('');
   readonly resetForm = signal({ email: '', token: '', password: '' });
@@ -66,13 +76,20 @@ export class App implements OnInit {
   }
   openAuth(mode: 'login' | 'register') { this.navigate(mode === 'login' ? '/login' : '/registro'); }
   openForgot() { this.navigate('/recuperar'); }
-  setAuth(field: 'name' | 'email' | 'password' | 'phone', value: string) { this.form.set({ ...this.form(), [field]: value }); }
+  setAuth(field: 'name' | 'email' | 'password' | 'phone', value: string) {
+    this.form.set({ ...this.form(), [field]: value });
+    this.touched.set({ ...this.touched(), [field]: true });
+  }
   setRecovery(field: 'email' | 'method' | 'phone', value: string) { this.recoveryForm.set({ ...this.recoveryForm(), [field]: value }); }
   setReset(field: 'email' | 'password', value: string) { this.resetForm.set({ ...this.resetForm(), [field]: value }); }
   setProduct(field: 'name' | 'description' | 'imageUrl', value: string) { this.productForm.set({ ...this.productForm(), [field]: value }); }
   setProductNumber(field: 'price' | 'stock' | 'categoryId', value: string) { this.productForm.set({ ...this.productForm(), [field]: Number(value) }); }
   submitAuth() {
     const data = this.form();
+    if (this.authScreenMode() === 'register') {
+      this.touched.set({ name: true, email: true, phone: true, password: true });
+      if (Object.values(this.registrationErrors()).some(Boolean)) return;
+    }
     const action = this.authScreenMode() === 'register'
       ? this.auth.register(data)
       : this.auth.login({ email: data.email, password: data.password });

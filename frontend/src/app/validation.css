@@ -1,0 +1,12 @@
+.field-error {
+  display: block;
+  color: #b42318;
+  font-size: 12px;
+  line-height: 1.25;
+  margin-top: 1px;
+}
+
+.invalid-input {
+  border-color: #c94646;
+  background: #fffafa;
+}
