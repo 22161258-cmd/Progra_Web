@@ -74,6 +74,8 @@ export class App implements OnInit {
     history.pushState(null, '', path);
     this.path.set(location.pathname);
     window.scrollTo({ top: 0 });
+    if (path === '/admin') this.loadDashboard();
+    if (path === '/') this.loadProducts();
   }
   openAuth(mode: 'login' | 'register') { this.navigate(mode === 'login' ? '/login' : '/registro'); }
   openForgot() { this.navigate('/recuperar'); }

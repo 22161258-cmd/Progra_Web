@@ -168,7 +168,7 @@ app.post('/api/auth/forgot-password', async (req, res) => {
       await mailer.verify();
       await mailer.sendMail({ from: process.env.MAIL_FROM, to: user.email, subject: 'Recupera tu contraseña de Brillo ITO', text: `Hola ${user.name}. Abre este enlace para cambiar tu contraseña: ${link}` });
     } else if (method === 'whatsapp' && process.env.GREEN_API_INSTANCE_ID && process.env.GREEN_API_TOKEN) {
-      const greenApiUrl = (process.env.GREEN_API_URL || 'https://api.green-api.com').replace(/\/$/, '');
+      const greenApiUrl = (process.env.GREEN_API_URL || process.env.GREEN_API_UR || 'https://api.green-api.com').replace(/\/$/, '');
       const response = await fetch(`${greenApiUrl}/waInstance${process.env.GREEN_API_INSTANCE_ID}/sendMessage/${process.env.GREEN_API_TOKEN}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ chatId: `52${phone}@c.us`, message: `Brillo ITO: restablece tu contraseña aquí: ${link}` }) });
       if (!response.ok) throw new Error('Green API no pudo enviar el mensaje.');
     } else if (!returnDevelopmentLink) throw new Error('El canal de recuperación no está configurado.');
