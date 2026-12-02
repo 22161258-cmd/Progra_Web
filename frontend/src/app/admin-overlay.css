@@ -1,3 +1,4 @@
+.admin-page { z-index: 4 !important; inset: 76px 0 0 !important; }
 .backdrop { z-index: 40 !important; }
 .modal { z-index: 41 !important; }
 

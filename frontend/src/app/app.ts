@@ -71,6 +71,9 @@ export class App implements OnInit {
   }
   search() { this.loadProducts(); }
   navigate(path: string) {
+    this.error.set('');
+    this.message.set('');
+    this.recoveryMessage.set('');
     history.pushState(null, '', path);
     this.path.set(location.pathname);
     window.scrollTo({ top: 0 });
