@@ -250,6 +250,31 @@ app.get('/api/admin/dashboard', authenticate, adminOnly, async (_, res) => {
   res.json({ inventory, sales, recentOrders });
 });
 app.get('/api/admin/products', authenticate, adminOnly, async (_, res) => { const [rows] = await pool.query('SELECT p.id,p.name,p.description,p.price,p.stock,p.image_url AS imageUrl,p.category_id AS categoryId,p.active,c.name AS category FROM products p JOIN categories c ON c.id=p.category_id ORDER BY p.created_at DESC'); res.json(rows); });
+app.get('/api/admin/users', authenticate, adminOnly, async (_, res) => {
+  const [rows] = await pool.query('SELECT id,name,email,phone,role,created_at AS createdAt FROM users ORDER BY created_at DESC');
+  res.json(rows);
+});
+app.delete('/api/admin/users/:id', authenticate, adminOnly, async (req, res) => {
+  const userId = Number(req.params.id);
+  if (!Number.isInteger(userId)) return res.status(422).json({ message: 'Usuario inválido.' });
+  if (userId === req.user.id) return res.status(422).json({ message: 'No puedes eliminar tu propia cuenta.' });
+  const connection = await pool.getConnection();
+  try {
+    const [rows] = await connection.query('SELECT id,role FROM users WHERE id=?', [userId]);
+    const user = rows[0];
+    if (!user) return res.status(404).json({ message: 'Usuario no encontrado.' });
+    if (user.role === 'ADMIN') return res.status(422).json({ message: 'No se pueden eliminar cuentas administradoras.' });
+    await connection.beginTransaction();
+    await connection.query('DELETE oi FROM order_items oi JOIN orders o ON o.id=oi.order_id WHERE o.user_id=?', [userId]);
+    await connection.query('DELETE FROM orders WHERE user_id=?', [userId]);
+    await connection.query('DELETE FROM users WHERE id=?', [userId]);
+    await connection.commit();
+    res.json({ message: 'Usuario eliminado.' });
+  } catch (error) {
+    await connection.rollback();
+    res.status(500).json({ message: 'No fue posible eliminar el usuario.' });
+  } finally { connection.release(); }
+});
 app.post('/api/admin/products', authenticate, adminOnly, async (req, res) => {
   const errors = productErrors(req.body); if (Object.keys(errors).length) return res.status(422).json({ message: 'Revisa el formulario.', errors });
   const { name, description = '', price, stock, categoryId, imageUrl } = req.body;

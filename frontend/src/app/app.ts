@@ -4,13 +4,13 @@ import { FormsModule } from '@angular/forms';
 import { ApiService } from './services/api.service';
 import { AuthService } from './services/auth.service';
 import { CartService } from './services/cart.service';
-import { Category, Product } from './models';
+import { AdminUser, Category, Product } from './models';
 
 @Component({
   selector: 'app-root',
   imports: [CurrencyPipe, FormsModule, NgFor, NgIf],
   templateUrl: './app.html',
-  styleUrls: ['./app.css', './admin.css', './validation.css']
+  styleUrls: ['./app.css', './admin.css', './validation.css', './admin-overlay.css']
 })
 export class App implements OnInit {
   readonly path = signal(location.pathname);
@@ -35,6 +35,7 @@ export class App implements OnInit {
   readonly adminOpen = signal(false);
   readonly adminPanelOpen = signal(false);
   readonly adminProducts = signal<Product[]>([]);
+  readonly adminUsers = signal<AdminUser[]>([]);
   readonly dashboard = signal<{ inventory: { products: number; units: number; lowStock: number }; sales: { orders: number; revenue: number }; recentOrders: { id: number; customer: string; total: number; createdAt: string }[] } | null>(null);
   readonly message = signal('');
   readonly error = signal('');
@@ -131,16 +132,24 @@ export class App implements OnInit {
     if (!this.isAdmin()) { this.navigate('/login'); return; }
     this.api.request<{ inventory: { products: number; units: number; lowStock: number }; sales: { orders: number; revenue: number }; recentOrders: { id: number; customer: string; total: number; createdAt: string }[] }>('/admin/dashboard', 'get').subscribe({ next: data => this.dashboard.set(data), error: err => this.error.set(err.error?.message || 'No se pudo cargar el tablero.') });
     this.api.request<Product[]>('/admin/products', 'get').subscribe({ next: data => this.adminProducts.set(data) });
+    this.api.request<AdminUser[]>('/admin/users', 'get').subscribe({ next: data => this.adminUsers.set(data) });
   }
   saveProduct() {
     const value = this.productForm(); const path = value.id ? `/admin/products/${value.id}` : '/admin/products'; const method = value.id ? 'put' : 'post';
-    this.api.request<{ message: string }>(path, method, value).subscribe({ next: response => { this.adminOpen.set(false); this.message.set(response.message); this.loadProducts(); }, error: err => this.error.set(err.error?.message || 'Revisa el formulario de producto.') });
+    this.api.request<{ message: string }>(path, method, value).subscribe({ next: response => { this.adminOpen.set(false); this.message.set(response.message); this.loadProducts(); this.loadDashboard(); }, error: err => this.error.set(err.error?.message || 'Revisa el formulario de producto.') });
   }
   searchImages() { this.api.imageSearch(this.imageQuery()).subscribe({ next: response => this.imageResults.set(response.images), error: err => this.error.set(err.error?.message || 'No se pudieron buscar imágenes.') }); }
   chooseImage(url: string) { this.setProduct('imageUrl', url); }
   deleteProduct(product: Product) {
     if (!confirm(`¿Eliminar ${product.name} del catálogo?`)) return;
     this.api.request<{ message: string }>(`/admin/products/${product.id}`, 'delete').subscribe({ next: response => { this.message.set(response.message); this.loadProducts(); this.loadDashboard(); }, error: err => this.error.set(err.error?.message || 'No se pudo eliminar el producto.') });
+  }
+  deleteUser(user: AdminUser) {
+    if (!confirm(`¿Eliminar la cuenta de ${user.name}? También se eliminarán sus pedidos.`)) return;
+    this.api.request<{ message: string }>(`/admin/users/${user.id}`, 'delete').subscribe({
+      next: response => { this.message.set(response.message); this.loadDashboard(); },
+      error: err => this.error.set(err.error?.message || 'No se pudo eliminar el usuario.')
+    });
   }
   logout() { this.auth.logout(); this.cart.clear(); this.message.set('Sesión cerrada.'); }
 }

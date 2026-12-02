@@ -1,0 +1,28 @@
+.admin-page ~ .backdrop { z-index: 40; }
+.admin-page ~ .modal { z-index: 41; }
+
+.users-section {
+  margin-top: 26px;
+  background: #fff;
+  border: 1px solid #e3ddd2;
+  padding: 22px;
+}
+
+.user-row {
+  display: grid;
+  grid-template-columns: minmax(220px, 1fr) 150px 130px 100px;
+  gap: 12px;
+  align-items: center;
+  padding: 12px 0;
+  border-bottom: 1px solid #eee9e2;
+  font-size: 13px;
+}
+
+.user-row small { display: block; color: #786f65; margin-top: 3px; }
+.user-label { font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: #756d62; }
+.table-button:disabled { opacity: .45; cursor: not-allowed; }
+
+@media (max-width: 780px) {
+  .user-row { grid-template-columns: 1fr 1fr; }
+  .user-label { display: none; }
+}
