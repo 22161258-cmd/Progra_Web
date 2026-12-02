@@ -49,14 +49,21 @@ export class App implements OnInit {
   readonly isAdmin = computed(() => this.auth.user()?.role === 'ADMIN');
 
   constructor(readonly api: ApiService, readonly auth: AuthService, readonly cart: CartService) {}
-  ngOnInit() { this.loadCategories(); this.loadProducts(); this.readResetLink(); this.readPaymentReturn(); if (this.isAdminPage()) this.loadDashboard(); }
+  ngOnInit() {
+    window.addEventListener('popstate', () => this.path.set(location.pathname));
+    this.loadCategories(); this.loadProducts(); this.readResetLink(); this.readPaymentReturn(); if (this.isAdminPage()) this.loadDashboard();
+  }
   loadCategories() { this.api.categories().subscribe({ next: data => this.categories.set(data) }); }
   loadProducts() {
     this.loading.set(true);
     this.api.products(this.query(), this.category()).subscribe({ next: data => { this.products.set(data); this.loading.set(false); }, error: () => { this.error.set('No se pudo conectar con la API. Inicia el backend en el puerto 3000.'); this.loading.set(false); } });
   }
   search() { this.loadProducts(); }
-  navigate(path: string) { location.assign(path); }
+  navigate(path: string) {
+    history.pushState(null, '', path);
+    this.path.set(location.pathname);
+    window.scrollTo({ top: 0 });
+  }
   openAuth(mode: 'login' | 'register') { this.navigate(mode === 'login' ? '/login' : '/registro'); }
   openForgot() { this.navigate('/recuperar'); }
   setAuth(field: 'name' | 'email' | 'password' | 'phone', value: string) { this.form.set({ ...this.form(), [field]: value }); }
