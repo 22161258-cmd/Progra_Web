@@ -1,0 +1,13 @@
+USE joyeria;
+
+ALTER TABLE users ADD COLUMN phone CHAR(10) NULL UNIQUE AFTER email;
+CREATE TABLE IF NOT EXISTS password_reset_tokens (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  user_id INT UNSIGNED NOT NULL,
+  token_hash CHAR(64) NOT NULL,
+  expires_at DATETIME NOT NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+UPDATE users SET phone='9511743990' WHERE email='cliente@brilloito.com';
