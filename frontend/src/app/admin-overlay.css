@@ -1,5 +1,5 @@
-.admin-page ~ .backdrop { z-index: 40; }
-.admin-page ~ .modal { z-index: 41; }
+.backdrop { z-index: 40 !important; }
+.modal { z-index: 41 !important; }
 
 .users-section {
   margin-top: 26px;

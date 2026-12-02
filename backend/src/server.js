@@ -160,17 +160,19 @@ app.post('/api/auth/forgot-password', async (req, res) => {
   const token = crypto.randomBytes(32).toString('hex'); const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
   await pool.query('DELETE FROM password_reset_tokens WHERE user_id=?', [user.id]);
   await pool.query('INSERT INTO password_reset_tokens(user_id,token_hash,expires_at) VALUES(?,?,DATE_ADD(NOW(), INTERVAL 30 MINUTE))', [user.id, tokenHash]);
-  const link = `${process.env.RESET_URL || 'http://localhost:4200/#reset-password'}?token=${token}&email=${encodeURIComponent(user.email)}`;
+  const link = `${process.env.RESET_URL || 'http://localhost:4200/reset-password'}?token=${token}&email=${encodeURIComponent(user.email)}`;
+  const returnDevelopmentLink = process.env.RETURN_DEVELOPMENT_RESET_LINK === 'true';
   try {
     if (method === 'email' && process.env.SMTP_HOST) {
       const mailer = nodemailer.createTransport({ host: process.env.SMTP_HOST, port: Number(process.env.SMTP_PORT || 587), secure: process.env.SMTP_SECURE === 'true', auth: { user: process.env.SMTP_USER, pass: (process.env.SMTP_PASS || '').replace(/\s/g, '') }, tls: { minVersion: 'TLSv1.2' } });
       await mailer.verify();
       await mailer.sendMail({ from: process.env.MAIL_FROM, to: user.email, subject: 'Recupera tu contraseña de Brillo ITO', text: `Hola ${user.name}. Abre este enlace para cambiar tu contraseña: ${link}` });
     } else if (method === 'whatsapp' && process.env.GREEN_API_INSTANCE_ID && process.env.GREEN_API_TOKEN) {
-      const response = await fetch(`https://api.green-api.com/waInstance${process.env.GREEN_API_INSTANCE_ID}/sendMessage/${process.env.GREEN_API_TOKEN}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ chatId: `52${phone}@c.us`, message: `Brillo ITO: restablece tu contraseña aquí: ${link}` }) });
+      const greenApiUrl = (process.env.GREEN_API_URL || 'https://api.green-api.com').replace(/\/$/, '');
+      const response = await fetch(`${greenApiUrl}/waInstance${process.env.GREEN_API_INSTANCE_ID}/sendMessage/${process.env.GREEN_API_TOKEN}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ chatId: `52${phone}@c.us`, message: `Brillo ITO: restablece tu contraseña aquí: ${link}` }) });
       if (!response.ok) throw new Error('Green API no pudo enviar el mensaje.');
-    } else if (process.env.APP_ENV !== 'development') throw new Error('El canal de recuperación no está configurado.');
-    res.json({ message: method === 'email' ? 'Enlace enviado al correo.' : 'Enlace enviado por WhatsApp.', ...(process.env.APP_ENV === 'development' ? { developmentLink: link } : {}) });
+    } else if (!returnDevelopmentLink) throw new Error('El canal de recuperación no está configurado.');
+    res.json({ message: method === 'email' ? 'Enlace enviado al correo.' : 'Enlace enviado por WhatsApp.', ...(returnDevelopmentLink ? { developmentLink: link } : {}) });
   } catch (error) { console.error(error); res.status(502).json({ message: error.message || 'No fue posible enviar el enlace.' }); }
 });
 

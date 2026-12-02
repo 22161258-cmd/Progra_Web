@@ -102,7 +102,11 @@ export class App implements OnInit {
   addSelected(product: Product) { this.add(product, this.selectedQuantity()); this.selected.set(null); this.selectedQuantity.set(1); }
   submitRecovery() {
     const data = this.recoveryForm();
-    this.api.request<{ message: string; developmentLink?: string }>('/auth/forgot-password', 'post', data).subscribe({ next: response => { this.recoveryMessage.set(response.developmentLink ? `${response.message} En local abre: ${response.developmentLink}` : response.message); }, error: err => this.error.set(err.error?.message || 'No fue posible solicitar la recuperación.') });
+    this.error.set(''); this.recoveryMessage.set('');
+    this.api.request<{ message: string; developmentLink?: string }>('/auth/forgot-password', 'post', data).subscribe({ next: response => {
+      this.recoveryMessage.set(response.developmentLink ? `${response.message} En local abre: ${response.developmentLink}` : response.message);
+      setTimeout(() => this.recoveryMessage.set(''), 8000);
+    }, error: err => this.error.set(err.error?.message || 'No fue posible solicitar la recuperación.') });
   }
   readResetLink() {
     if (location.pathname !== '/reset-password') return;
