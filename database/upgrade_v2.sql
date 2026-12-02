@@ -1,4 +1,4 @@
-USE joyeria;
+USE joyeria_ito;
 
 ALTER TABLE users ADD COLUMN phone CHAR(10) NULL UNIQUE AFTER email;
 CREATE TABLE IF NOT EXISTS password_reset_tokens (

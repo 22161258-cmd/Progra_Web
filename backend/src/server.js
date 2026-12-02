@@ -9,10 +9,13 @@ import nodemailer from 'nodemailer';
 import Stripe from 'stripe';
 
 const app = express();
+const useDatabaseSsl = process.env.DB_SSL === 'true';
 const pool = mysql.createPool({
   host: process.env.DB_HOST || '127.0.0.1', port: Number(process.env.DB_PORT || 3306),
   user: process.env.DB_USER || 'root', password: process.env.DB_PASSWORD || '',
-  database: process.env.DB_NAME || 'joyeria_ito', waitForConnections: true
+  database: process.env.DB_NAME || 'joyeria_ito', waitForConnections: true,
+  // TiDB Cloud requiere TLS; local sigue funcionando sin esta variable.
+  ...(useDatabaseSsl ? { ssl: { minVersion: 'TLSv1.2', rejectUnauthorized: true } } : {})
 });
 const jwtSecret = process.env.JWT_SECRET || 'solo-para-desarrollo-local';
 
@@ -37,10 +40,15 @@ async function hasColumn(table, column) {
   const [rows] = await pool.query(`SELECT 1 FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=? AND COLUMN_NAME=?`, [table, column]);
   return rows.length > 0;
 }
+async function hasIndex(table, index) {
+  const [rows] = await pool.query(`SELECT 1 FROM information_schema.STATISTICS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=? AND INDEX_NAME=?`, [table, index]);
+  return rows.length > 0;
+}
 async function ensureDevelopmentSchema() {
   // Mantiene la base local compatible cuando se agregan módulos sin perder datos existentes.
   if (!(await hasColumn('users', 'phone'))) await pool.query('ALTER TABLE users ADD COLUMN phone CHAR(10) NULL UNIQUE AFTER email');
-  if (!(await hasColumn('orders', 'payment_session_id'))) await pool.query('ALTER TABLE orders ADD COLUMN payment_session_id VARCHAR(255) NULL UNIQUE AFTER status');
+  if (!(await hasColumn('orders', 'payment_session_id'))) await pool.query('ALTER TABLE orders ADD COLUMN payment_session_id VARCHAR(255) NULL AFTER status');
+  if (!(await hasIndex('orders', 'orders_payment_session_id_unique'))) await pool.query('CREATE UNIQUE INDEX orders_payment_session_id_unique ON orders (payment_session_id)');
   if (!(await hasColumn('orders', 'payment_status'))) await pool.query("ALTER TABLE orders ADD COLUMN payment_status VARCHAR(30) NOT NULL DEFAULT 'PENDING' AFTER payment_session_id");
   await pool.query("ALTER TABLE orders MODIFY status ENUM('PENDING','CONFIRMED','CANCELLED') NOT NULL DEFAULT 'PENDING'");
   await pool.query(`CREATE TABLE IF NOT EXISTS password_reset_tokens (

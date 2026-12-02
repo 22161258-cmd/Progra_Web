@@ -1,7 +1,8 @@
-USE joyeria;
+USE joyeria_ito;
 
 ALTER TABLE orders MODIFY status ENUM('PENDING','CONFIRMED','CANCELLED') NOT NULL DEFAULT 'PENDING';
-ALTER TABLE orders ADD COLUMN payment_session_id VARCHAR(255) NULL UNIQUE AFTER status;
+ALTER TABLE orders ADD COLUMN payment_session_id VARCHAR(255) NULL AFTER status;
+CREATE UNIQUE INDEX orders_payment_session_id_unique ON orders (payment_session_id);
 ALTER TABLE orders ADD COLUMN payment_status VARCHAR(30) NOT NULL DEFAULT 'PENDING' AFTER payment_session_id;
 
 INSERT INTO products(name,description,price,stock,image_url,category_id)
