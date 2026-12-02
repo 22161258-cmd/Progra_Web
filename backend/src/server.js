@@ -20,8 +20,19 @@ const pool = mysql.createPool({
   ...(useDatabaseSsl ? { ssl: { minVersion: 'TLSv1.2', rejectUnauthorized: true } } : {})
 });
 const jwtSecret = process.env.JWT_SECRET || 'solo-para-desarrollo-local';
+const configuredOrigins = (process.env.FRONTEND_URL || '')
+  .split(',')
+  .map(origin => origin.trim())
+  .filter(Boolean);
+const renderFrontend = /^https:\/\/joyeria-ito(?:-[a-z0-9]+)?\.onrender\.com$/i;
 
-app.use(cors({ origin: process.env.FRONTEND_URL || 'http://localhost:4200' }));
+app.use(cors({
+  origin(origin, callback) {
+    const allowed = !origin || configuredOrigins.includes(origin) || renderFrontend.test(origin)
+      || origin === 'http://localhost:4200' || origin === 'http://127.0.0.1:4200';
+    callback(allowed ? null : new Error('Origen no autorizado por CORS.'), allowed);
+  }
+}));
 app.use(express.json());
 
 async function prepareDatabase() {
