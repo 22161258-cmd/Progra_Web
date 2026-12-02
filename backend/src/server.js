@@ -9,6 +9,8 @@ import nodemailer from 'nodemailer';
 import Stripe from 'stripe';
 
 const app = express();
+let databaseReady = false;
+let preparingDatabase = false;
 const useDatabaseSsl = process.env.DB_SSL === 'true';
 const pool = mysql.createPool({
   host: process.env.DB_HOST || '127.0.0.1', port: Number(process.env.DB_PORT || 3306),
@@ -21,6 +23,20 @@ const jwtSecret = process.env.JWT_SECRET || 'solo-para-desarrollo-local';
 
 app.use(cors({ origin: process.env.FRONTEND_URL || 'http://localhost:4200' }));
 app.use(express.json());
+
+async function prepareDatabase() {
+  if (preparingDatabase || databaseReady) return;
+  preparingDatabase = true;
+  try {
+    await ensureDevelopmentSchema();
+    databaseReady = true;
+    console.log('Base de datos lista.');
+  } catch (error) {
+    console.error('No se pudo preparar la base de datos; se reintentará:', error.message);
+  } finally {
+    preparingDatabase = false;
+  }
+}
 
 function tokenFor(user) { return jwt.sign({ id: user.id, role: user.role, name: user.name }, jwtSecret, { expiresIn: '8h' }); }
 function cleanUser(row) { return { id: row.id, name: row.name, email: row.email, role: row.role }; }
@@ -71,7 +87,11 @@ function productErrors(body) {
   return errors;
 }
 
-app.get('/api/health', (_, res) => res.json({ message: 'API Joyeria ITO activa' }));
+app.get('/api/health', (_, res) => res.status(databaseReady ? 200 : 503).json({ message: databaseReady ? 'API Joyeria ITO activa' : 'API iniciada; esperando conexión con la base de datos.' }));
+app.use('/api', (req, res, next) => {
+  if (!databaseReady) return res.status(503).json({ message: 'La base de datos se está reconectando. Intenta de nuevo en unos segundos.' });
+  next();
+});
 app.get('/api/categories', async (_, res) => { try { const [rows] = await pool.query('SELECT id, name FROM categories ORDER BY name'); res.json(rows); } catch (error) { console.error(error); res.status(500).json({ message: 'No se pudieron cargar las categorías. Revisa la base de datos configurada.' }); } });
 app.get('/api/images/search', async (req, res) => {
   const query = String(req.query.query || 'joyeria').trim();
@@ -234,6 +254,8 @@ app.put('/api/admin/products/:id', authenticate, adminOnly, async (req, res) => 
 app.delete('/api/admin/products/:id', authenticate, adminOnly, async (req, res) => { const [result] = await pool.query('UPDATE products SET active=0 WHERE id=?', [req.params.id]); result.affectedRows ? res.json({ message: 'Producto eliminado del catálogo.' }) : res.status(404).json({ message: 'Producto no encontrado.' }); });
 
 app.use((error, _, res, __) => { console.error(error); res.status(500).json({ message: 'Ocurrió un error interno.' }); });
-ensureDevelopmentSchema()
-  .then(() => app.listen(Number(process.env.PORT || 3000), () => console.log(`API disponible en http://localhost:${process.env.PORT || 3000}`)))
-  .catch(error => { console.error('No se pudo preparar la base de datos:', error.message); process.exit(1); });
+app.listen(Number(process.env.PORT || 3000), () => {
+  console.log(`API disponible en http://localhost:${process.env.PORT || 3000}`);
+  void prepareDatabase();
+  setInterval(() => void prepareDatabase(), 30000);
+});
