@@ -7,7 +7,7 @@ import { Category, Product } from '../models';
 export class ApiService {
   private readonly baseUrl = ['localhost', '127.0.0.1'].includes(window.location.hostname)
     ? 'http://localhost:3000/api'
-    : 'https://joyeria-ito.onrender.com/api';
+    : 'https://joyeria-ito-api.onrender.com/api';
   constructor(private http: HttpClient) {}
 
   categories(): Observable<Category[]> { return this.http.get<Category[]>(`${this.baseUrl}/categories`); }
